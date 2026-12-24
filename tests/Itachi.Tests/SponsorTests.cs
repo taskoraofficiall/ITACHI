@@ -130,7 +130,7 @@ public class SponsorTests : IDisposable
         Assert.Contains("Expected amount", put.Body); Assert.Contains("Payment status", put.Body); Assert.Contains("40000", put.Body);
         Assert.Contains(g.Got, x => x.Method == "POST" && x.Path.Contains(":clear") && x.Path.Contains("A4")); // below header + 2 deals
         // The deal count shrinks; the clear range must move up so no stale row survives.
-        k.Db.Exec("DELETE FROM deals WHERE id=$id", new { deal.Id });
+        k.Db.Exec("DELETE FROM deals WHERE id=$id", new { id = deal.Id });
         await n.SyncAll(true);
         Assert.Contains(g.Got, x => x.Method == "POST" && x.Path.Contains(":clear") && x.Path.Contains("A3"));
         Assert.Equal("connected", n.State("sheets"));

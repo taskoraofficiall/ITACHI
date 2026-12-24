@@ -86,6 +86,7 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
     async Task<JsonElement> Chat(Provider p, JsonArray messages, JsonArray? tools, bool deep, int maxTokens, JsonNode? schema, bool must, CancellationToken c)
     {
         var model = Model(p); if (model.Length == 0) throw new InvalidOperationException($"No model is chosen for {p.Name}. Open settings, AI.");
+        using var probe = Ask(p, HttpMethod.Get, "/models"); // an unsafe address is refused before the budget gate, so a key is never masked by a money message
         if (Refusal(p) is { } no) throw new InvalidOperationException(no); // paid work is gated here, the one road every request takes, so Cortex can fall back to a free or local mind
         // Services differ in which options they accept. What one refuses is left out from then on, for that model.
         for (int i = 0; ; i++)

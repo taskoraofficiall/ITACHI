@@ -166,7 +166,7 @@ public sealed class Work(Db db, EventLog events, Memory memory, IClock clock)
             var sure = certainty == Certainty.Confirmed ? Certainty.Confirmed
                 : cur.Certainty == Certainty.Confirmed && deadline is { } nd && cur.Deadline is { } od && Math.Abs((nd - od).TotalHours) > 12 ? Certainty.Proposed : cur.Certainty;
             db.Exec("UPDATE deals SET status=$status, deliverables=CASE WHEN $dl='[]' THEN deliverables ELSE $dl END, deadline=COALESCE($deadline,deadline), amount=COALESCE($amount,amount), currency=COALESCE($currency,currency), certainty=$sure, source=$source, updated=$now, last_inbound=COALESCE($inbound,last_inbound) WHERE id=$id",
-                new { cur.Id, status, dl = Json.Write(deliverables), deadline, amount, currency, sure, source, now, inbound });
+                new { id = cur.Id, status, dl = Json.Write(deliverables), deadline, amount, currency, sure, source, now, inbound });
             saved = ById(cur.Id);
             if (saved.Status != cur.Status || saved.Certainty != cur.Certainty || saved.Amount != cur.Amount || saved.Currency != cur.Currency || saved.Deadline != cur.Deadline)
                 Note(saved, source, "updated");
@@ -216,7 +216,7 @@ public sealed class Work(Db db, EventLog events, Memory memory, IClock clock)
         var open = Payments().FirstOrDefault(p => p.Deal == deal);
         if (open != null)
         {
-            db.Exec("UPDATE payments SET amount=$amount, currency=$currency, due=COALESCE($due,due), status=$status, updated=$now WHERE id=$id", new { open.Id, amount, currency, due, status, now = clock.Now });
+            db.Exec("UPDATE payments SET amount=$amount, currency=$currency, due=COALESCE($due,due), status=$status, updated=$now WHERE id=$id", new { id = open.Id, amount, currency, due, status, now = clock.Now });
             return Payments(false).First(p => p.Id == open.Id);
         }
         var p = new Payment(Ids.New("pay"), deal, status, amount, currency, due, null);
@@ -252,7 +252,9 @@ public sealed class Work(Db db, EventLog events, Memory memory, IClock clock)
         }
         else if (pub.Due != at) Move(pub.Id, at);
         if (pub.Open) Set(pub.Id, Status.Done);
-        if (!mine.Any(t => t.Stage == "analysis"))
+        var analysis = mine.FirstOrDefault(t => t.Stage == "analysis");
+        if (analysis is { Open: true } && analysis.Due != at.AddDays(2)) Move(analysis.Id, at.AddDays(2));
+        if (analysis == null)
         {
             var name = memory.ById(project)?.Name ?? "the video";
             Add($"Review performance of “{name}”", "analysis", project, due: at.AddDays(2), actor: Actor.Itachi, certainty: Certainty.Confirmed, source: "youtube", needs: pub.Id);
